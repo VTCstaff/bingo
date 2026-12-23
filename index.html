@@ -31,9 +31,9 @@ header button:hover:enabled{background:#ffffff80}
 .seg [aria-pressed=true]{background:var(--ink)!important;color:#fff}
 .seg button:focus-visible{outline-offset:-4px}
 claude-share{--claude-background:#fff;--claude-color:#1d1a12;--claude-radius:12px;--claude-height:44px}
-#scrBtn{display:flex;align-items:center;gap:8px}
-#scrBtn i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
-#scrBtn.live{background:#fff}#scrBtn.live i{background:var(--G);border-color:var(--G)}
+#scrBtn,#rem{display:flex;align-items:center;gap:8px}
+#scrBtn i,#rem i{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink)}
+#scrBtn.live,#rem.live{background:#fff}#scrBtn.live i,#rem.live i{background:var(--G);border-color:var(--G)}
 #sbar{display:none;position:fixed;top:12px;right:16px;gap:8px;z-index:3}
 #sbar button{border:2px solid var(--ink);background:#fff;padding:4px 14px}
 .screen #sbar{display:flex}.screen.fs #sbar{display:none}.screen.fs{cursor:none}
@@ -43,6 +43,7 @@ claude-share{--claude-background:#fff;--claude-color:#1d1a12;--claude-radius:12p
 <header>
 <h1>ビンゴ大会</h1>
 <button id="menu" aria-expanded="false">設定</button>
+<button id="rem" hidden><i></i><span></span></button>
 <button id="scrBtn"><i></i><span>表示画面</span></button>
 <div class="seg" role="group" aria-label="数字の出し方"><button id="mAuto">自動で抽選</button><button id="mHand">手で入力</button></div>
 <select id="rand" aria-label="抽選の方式"><option value="even">ばらけやすい</option><option value="pure">完全ランダム</option></select>
@@ -52,7 +53,7 @@ claude-share{--claude-background:#fff;--claude-color:#1d1a12;--claude-radius:12p
 <button id="reset">最初から</button>
 <claude-share></claude-share>
 </header>
-<div id="sbar"><button id="sFull">全画面にする</button><button id="sBack">操作画面に戻る</button></div>
+<div id="sbar"><button id="sRem" hidden>スマホをつなぐ</button><button id="sFull">全画面にする</button><button id="sBack">操作画面に戻る</button></div>
 
 <style>
 main{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(16px,4vw,80px);align-items:center;justify-content:center;padding-inline:clamp(0px,3vw,70px)}
@@ -117,6 +118,8 @@ dialog button{border:2px solid var(--ink);background:#fff;padding:4px 18px}
 #scr{max-width:min(560px,calc(100vw - 32px))}
 #scr ol{margin:0 0 18px;padding-left:1.4em;font-size:17px}#scr li{margin-bottom:8px}
 #scr div{flex-wrap:wrap;justify-content:flex-start}
+#rdlg{text-align:center;max-width:min(460px,calc(100vw - 32px))}#rdlg p{margin-bottom:6px}#rdlg small{display:block;font-size:15px;line-height:1.5;margin-bottom:14px}#rdlg div{justify-content:center;flex-wrap:wrap}
+#qr{margin-bottom:16px}#qr svg{width:min(300px,64vw);height:auto;display:block}
 #scr a{display:inline-flex;align-items:center;min-height:44px;border-radius:12px;padding:4px 20px;background:var(--I);color:#fff;font-weight:900;text-decoration:none}
 #yes{background:var(--I);border-color:var(--I);color:#fff}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -141,7 +144,7 @@ main{grid-template-columns:auto minmax(0,1fr);gap:8px 14px;justify-items:stretch
 #toast{bottom:112px}
 .screen #app{padding-top:68px;padding-bottom:16px}
 }
-@media(max-width:600px),(max-height:500px){#menu{display:block}header:not(.open)>:not(h1,#menu){display:none}}
+@media(max-width:600px),(max-height:500px){#menu{display:block}header:not(.open)>:not(h1,#menu,#rem.on){display:none}}
 @media(max-height:500px) and (min-width:601px){
 #app{gap:6px;padding-block:6px}
 #ball,.screen #ball{--s:38vh}h2{display:none}#side{gap:4px}#count{font-size:16px}
@@ -157,6 +160,8 @@ main{gap:20px;padding-inline:0}
 <dialog id="scr"><p>外部モニターに映す</p>
 <ol><li>「表示画面を開く」を押す</li><li>開いた画面を外部モニターへドラッグする</li><li>表示画面の「全画面にする」を押す</li></ol>
 <div><a id="open" target="_blank" rel="noopener" href="https://claude.ai/artifact/AGwzJNBBUJhG55MiMp8z9o#screen">表示画面を開く</a><button id="copy">リンクをコピー</button><button id="here">この画面を表示用にする</button><button id="scrNo">閉じる</button></div></dialog>
+
+<dialog id="rdlg"><p id="rT"></p><small id="rS"></small><div id="qr"></div><div><button id="rCopy">リンクをコピー</button><button id="rEnd">接続をやめる</button><button id="rNo">閉じる</button></div></dialog>
 
 <script>
 {
@@ -191,7 +196,7 @@ function render(fresh){
 }
 
 function tone(f,len,at=0,type='triangle',v=.18){
-  if(!s.sound||quiet||isScreen())return;
+  if(!s.sound||quiet)return;
   try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume();
     const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();
     o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
@@ -271,17 +276,18 @@ let bc=null;try{bc=new BroadcastChannel(KEY);bc.onmessage=e=>hear(e.data)}catch{
 function post(m){
   try{bc?.postMessage(m)}catch{}
   room?.emit('bingo',m).catch(()=>{});
+  rsend(m);
   for(const w of[win,window.opener])try{w&&!w.closed&&w.postMessage(m,'*')}catch{}
 }
 function send(){post({k:'state',at:s.at,h:s.h,spin})}
 function commit(){s.at=Math.max(Date.now(),s.at+1);save();send()}
-function hear(m){
+function hear(m,far){
   if(!m||typeof m!=='object')return;
   if(m.k==='hello')return send();
   if(m.k==='screen'){seen=Date.now();return live()}
   if(m.k!=='state'||!Number.isFinite(m.at)||m.at<=s.at||m.at>Date.now()+864e5)return;
   const h=clean(m.h),grew=h.length===s.h.length+1&&s.h.every((n,i)=>n===h[i]);
-  s.at=m.at;s.h=h;quiet=true;
+  s.at=m.at;s.h=h;quiet=!(far&&isScreen()); // スマホで抽選したときは、PCの表示画面からも音を出す
   if(m.spin&&h.length<MAX){spin=null;return roll(Math.min(9000,Math.max(300,+m.spin.total||2600)))}
   rid++;busy=false;spin=null;save();
   if(grew)party(h.at(-1));else render();
@@ -290,10 +296,85 @@ function live(){
   const on=Date.now()-seen<10000&&!isScreen();
   $('scrBtn').classList.toggle('live',on);$('scrBtn').lastElementChild.textContent=on?'表示画面 接続中':'表示画面';
 }
-function beat(){if(isScreen())post({k:'screen'});else if(!busy)send();live()}
+function beat(){if(isScreen())post({k:'screen'});else if(!busy)send();live();rlive()}
 function role(){document.documentElement.classList.toggle('screen',isScreen());document.querySelectorAll('dialog[open]').forEach(d=>d.close());render();beat();post({k:'hello'})}
 addEventListener('message',e=>{if(e.source&&(e.source===win||e.source===window.opener))hear(e.data)});
-addEventListener('hashchange',role);
+addEventListener('hashchange',()=>{farStart();role()});
+
+/* ---- スマホとPCの接続：QRコードの合言葉で暗号化し、公開の中継サーバー(MQTT)を通す ---- */
+const RK=KEY+'-room',BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+const LIB={mqtt:['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js','u4uqeACkFcoKl57rBQJHVGDd1pqhW4w8X3WjTu1ZksPdxoLqdt34jpoNkJisE25W'],qrcode:['https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js','8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k']};
+const canFar=!framed&&/^http/.test(location.protocol)&&!!window.crypto?.subtle;
+const me=Math.random().toString(36).slice(2),b64=u=>btoa(String.fromCharCode(...u)),unb=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+let code='',key=null,topic='',nets=[],rseen=0,linked=false;
+const lib=n=>window[n]?Promise.resolve():new Promise((ok,ng)=>{const e=document.createElement('script');e.src=LIB[n][0];e.integrity='sha384-'+LIB[n][1];e.crossOrigin='anonymous';e.onload=ok;e.onerror=()=>{e.remove();ng(Error(n))};document.head.append(e)});
+const stored=()=>{try{return localStorage.getItem(RK)||''}catch{return ''}};
+const keep=c=>{try{c?localStorage.setItem(RK,c):localStorage.removeItem(RK)}catch{}};
+async function rsend(m){
+  if(!key||!nets.some(n=>n.connected))return;
+  const k=key,t=topic,iv=crypto.getRandomValues(new Uint8Array(12));
+  const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify({...m,me}))));
+  const msg=b64(iv)+'.'+b64(c);
+  nets.forEach(n=>n.connected&&n.publish(t,msg));
+}
+async function rhear(p){
+  try{
+    const[a,b]=p.toString().split('.');
+    const m=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb(a)},key,unb(b))));
+    if(m.me===me)return;
+    rseen=Date.now();hear(m,true);rlive();
+  }catch{}
+}
+async function join(c){
+  if(!canFar||c===code)return;
+  leave();code=c;rlive();
+  const h=async x=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x)));
+  const k=await crypto.subtle.importKey('raw',await h('key:'+c),'AES-GCM',false,['encrypt','decrypt']);
+  const t='bingo-board/'+[...(await h('topic:'+c)).slice(0,16)].map(x=>x.toString(16).padStart(2,'0')).join('');
+  try{await lib('mqtt')}catch{if(code===c){code='';rlive()}return toast('接続の準備ができませんでした。ネット接続を確かめてください')}
+  if(code!==c)return;
+  key=k;topic=t;
+  nets=(window.BINGO_BROKERS||BROKERS).map(u=>{
+    const n=mqtt.connect(u,{reconnectPeriod:3000,connectTimeout:8000,keepalive:20});
+    n.on('connect',()=>n.subscribe(t,()=>{beat();post({k:'hello'})}));
+    n.on('message',(_,p)=>rhear(p));n.on('error',()=>{});
+    return n});
+}
+function leave(){nets.forEach(n=>n.end(true));nets=[];key=null;code='';rseen=0;linked=false;rlive()}
+function rlive(){
+  const on=!!code&&Date.now()-rseen<15000,b=$('rem');
+  b.classList.toggle('on',!!code);b.classList.toggle('live',on);
+  b.lastElementChild.textContent=!code?'スマホをつなぐ':on?'接続中':'接続待ち';
+  $('sRem').textContent=!code?'スマホをつなぐ':on?'スマホ 接続中':'スマホ 接続待ち';
+  if(on&&!linked){linked=true;$('rdlg').close();toast('スマホとPCがつながりました')}
+  if(!on&&linked&&code){linked=false;toast('接続が切れました。自動でつなぎ直します')}
+}
+async function showQR(){
+  if(!code){const c=b64(crypto.getRandomValues(new Uint8Array(15))).replace(/\+/g,'-').replace(/\//g,'_');keep(c);join(c)}
+  const u=location.href.split('#')[0]+'#remote-'+code;
+  $('rT').textContent=linked?'スマホとPCはつながっています':'スマホで読み取ってください';
+  $('rS').textContent=linked?'別のスマホも、同じQRコードでつなげます。':'カメラでQRコードを読み、開いたページで抽選します。';
+  $('rCopy').onclick=async()=>{try{await navigator.clipboard.writeText(u);$('rCopy').textContent='コピーしました'}catch{$('rCopy').textContent='コピーできませんでした'}setTimeout(()=>$('rCopy').textContent='リンクをコピー',2000)};
+  $('qr').textContent='';$('rdlg').showModal();
+  try{await lib('qrcode');const q=qrcode(0,'M');q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:6,margin:12,scalable:true})}catch{$('qr').textContent='QRコードを出せませんでした。「リンクをコピー」で送ってください。'}
+}
+if(canFar){
+  $('rem').hidden=$('sRem').hidden=false;
+  $('rem').onclick=$('sRem').onclick=showQR;
+  $('rNo').onclick=()=>$('rdlg').close();
+  $('rEnd').onclick=()=>{keep('');leave();$('rdlg').close();if(location.hash.startsWith('#remote-'))location.hash='control';toast('接続をやめました')};
+  addEventListener('storage',e=>{if(e.key===RK)e.newValue?join(e.newValue):leave()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&code){nets.forEach(n=>n.connected||n.reconnect());beat();post({k:'hello'})}});
+  // スマホで操作している間は、画面が消えないようにする（対応している端末のみ）
+  let lock=null;document.addEventListener('click',async()=>{if(code&&(!lock||lock.released))try{lock=await navigator.wakeLock.request('screen')}catch{}});
+}
+function farStart(){
+  if(!canFar)return;
+  const m=location.hash.match(/^#remote-([\w-]{20})$/);
+  // 初めてつなぐ端末は、自分の古い記録を捨ててPC側に合わせる
+  if(m&&m[1]!==stored()){s.h=[];s.at=0;rid++;busy=false;keep(m[1])}
+  const c=m?m[1]:stored();if(c)join(c);
+}
 window.claude?.use?.('room').then(x=>{if(!x)return;room=x;x.on('bingo',m=>{if(m.isMe&&!m.sameTab)hear(m.data)},()=>{room=null});x.onConnection(c=>{if(c){beat();post({k:'hello'})}},()=>{})}).catch(()=>{});
 
 function hand(n){
@@ -322,7 +403,7 @@ $('here').onclick=()=>{location.hash='screen'};
 $('sBack').onclick=()=>{location.hash='control'};
 $('open').onclick=e=>{$('scr').close();if(!framed){e.preventDefault();win=window.open(location.href.split('#')[0]+'#screen','bingo-screen','popup,width=1280,height=720')}};
 $('copy').onclick=async()=>{const u=framed?$('open').href:location.href.split('#')[0]+'#screen';try{await navigator.clipboard.writeText(u);$('copy').textContent='コピーしました'}catch{$('copy').textContent='コピーできませんでした'}setTimeout(()=>$('copy').textContent='リンクをコピー',2000)};
-$('sFull').onclick=$('full').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{toast('ここでは全画面にできません。ブラウザの全画面表示（F11など）を使ってください')}};
+$('sFull').onclick=$('full').onclick=async()=>{tone(784,.01,0,'sine',.002);try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{toast('ここでは全画面にできません。ブラウザの全画面表示（F11など）を使ってください')}};
 document.addEventListener('fullscreenchange',()=>{document.documentElement.classList.toggle('fs',!!document.fullscreenElement);$('full').textContent=document.fullscreenElement?'全画面を終わる':'全画面'});
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/^(BUTTON|INPUT|SELECT)$/.test(e.target.tagName)&&s.mode==='auto'){e.preventDefault();draw()}});
 
@@ -336,7 +417,7 @@ function start(d){
     if(o.rand==='pure')s.rand='pure';
     s.sound=o.sound!==false;
   }
-  role();setInterval(beat,3000);
+  farStart();role();setInterval(beat,3000);
 }
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>s);
